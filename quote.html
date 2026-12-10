@@ -183,6 +183,9 @@
     }
     .qf textarea { min-height: 130px; resize: vertical; }
     .qf input:focus, .qf select:focus, .qf textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242,185,0,0.18); }
+    .qf .qf-ch-note { margin: 0 0 0.9rem; color: var(--slate); }
+    .qf .qf-ch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem 1.25rem; }
+    @media (max-width: 720px) { .qf .qf-ch-grid { grid-template-columns: 1fr; } }
     .qf .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
     .qf button {
       grid-column: 1 / -1; justify-self: start; margin-top: 0.5rem;
@@ -282,6 +285,17 @@
           <select id="qf-financed" name="financed"><option value="">—</option><option>Yes</option><option>No</option><option>Not sure yet</option></select></div>
         <div><label for="qf-blueprints">Do You Have Blueprints?</label>
           <select id="qf-blueprints" name="blueprints"><option value="">—</option><option>Yes</option><option>No</option><option>In progress</option></select></div>
+        <div class="full qf-ch" id="qfCustom" hidden>
+          <p class="qf-ch-note">Building a custom home? Tell us a little about your land and timing. Our free first consultation includes a walk of your site.</p>
+          <div class="qf-ch-grid">
+            <div><label for="qf-lot">Do You Own Land?</label>
+              <select id="qf-lot" name="ch_lot"><option value="">—</option><option>Yes, I own a lot</option><option>Under contract</option><option>Still looking</option><option>I'd like help finding land</option></select></div>
+            <div><label for="qf-county">Where Is the Lot?</label>
+              <select id="qf-county" name="ch_county"><option value="">—</option><option>Dearborn County</option><option>Ohio County</option><option>Ripley County</option><option>Franklin County</option><option>Cincinnati area</option><option>Somewhere else</option><option>Not sure yet</option></select></div>
+            <div><label for="qf-start">When Would You Like to Start?</label>
+              <select id="qf-start" name="ch_start"><option value="">—</option><option>Within 12 months</option><option>In 1 to 2 years</option><option>Just exploring</option></select></div>
+          </div>
+        </div>
         <div class="full"><label for="qf-heard">Where Did You Hear About Us?</label><input id="qf-heard" name="heard_about"></div>
         <div class="full"><label for="qf-message">Tell Us About Your Project</label><textarea id="qf-message" name="message"></textarea></div>
         <div class="hp" aria-hidden="true"><label for="qf-website">Website</label><input id="qf-website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -329,6 +343,11 @@
       var err = document.getElementById('qfError');
       var btn = document.getElementById('qfSubmit');
       var opened = Date.now();
+      var project = document.getElementById('qf-project');
+      var custom = document.getElementById('qfCustom');
+      function syncCustom() { custom.hidden = project.value !== 'New Custom Home'; }
+      if (/[?&]type=custom-home(&|$)/.test(location.search)) project.value = 'New Custom Home';
+      project.addEventListener('change', syncCustom); syncCustom();
       function fail(msg) { err.textContent = msg; err.style.display = 'block'; }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -336,6 +355,11 @@
         var missing = form.querySelector(':invalid');
         if (missing) { missing.focus(); return fail('Please fill in the required fields.'); }
         var data = Object.fromEntries(new FormData(form));
+        var ch = [['Land', data.ch_lot], ['Lot location', data.ch_county], ['Start', data.ch_start]]
+          .filter(function (x) { return x[1] && !custom.hidden; })
+          .map(function (x) { return x[0] + ': ' + x[1]; });
+        delete data.ch_lot; delete data.ch_county; delete data.ch_start;
+        if (ch.length) data.message = 'Custom home details: ' + ch.join('; ') + (data.message ? '\n\n' + data.message : '');
         data.elapsed_ms = Date.now() - opened;
         btn.disabled = true; btn.textContent = 'Sending…';
         fetch(BUILDOS_LEADS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
